@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">AI Career Assistant</h1>
+    <p class="page-subtitle">Optional Gemini-powered JD extraction, resume matching, interview prep, and follow-up drafts</p>
+  </div>
+</div>
+
+<div id="ai-status-banner" class="card" style="margin-bottom:16px;display:none;"></div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Job Description Extraction & Resume Matching</div>
+    <div class="form-group">
+      <label class="form-label">Paste Job Description</label>
+      <textarea class="form-control" id="ai-jd" rows="6" placeholder="Paste full job description here..."></textarea>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-primary" onclick="runExtractJD()">Extract JD</button>
+      <button class="btn btn-outline" onclick="runMatchResume()">Match Resume</button>
+    </div>
+    <pre id="ai-jd-out" style="white-space:pre-wrap;font-size:12px;color:var(--text-muted);"></pre>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Interview Preparation</div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Role</label><input class="form-control" id="prep-role" placeholder="e.g. Backend Engineer" /></div>
+      <div class="form-group"><label class="form-label">Company</label><input class="form-control" id="prep-company" placeholder="e.g. Stripe" /></div>
+    </div>
+    <button class="btn btn-primary" onclick="runInterviewPrep()" style="margin-bottom:12px;">Generate Prep</button>
+    <pre id="ai-prep-out" style="white-space:pre-wrap;font-size:12px;color:var(--text-muted);"></pre>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  const res = await apiFetch('/api/ai/status');
+  if (!res.data.configured) {
+    const b = document.getElementById('ai-status-banner');
+    b.style.display = 'block';
+    b.innerHTML = '<strong>Gemini API key not configured.</strong> Set <code>GEMINI_API_KEY</code> in <code>.env</code> to enable AI features. All core features work without it.';
+  }
+});
+
+async function runExtractJD() {
+  const jd = document.getElementById('ai-jd').value.trim();
+  if (!jd) return showToast('Paste a job description first', 'error');
+  try {
+    const res = await apiFetch('/api/ai/extract-jd', { method: 'POST', body: JSON.stringify({ job_description: jd }) });
+    document.getElementById('ai-jd-out').textContent = res.data.raw_text;
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function runMatchResume() {
+  const jd = document.getElementById('ai-jd').value.trim();
+  if (!jd) return showToast('Paste a job description first', 'error');
+  try {
+    const res = await apiFetch('/api/ai/match-resume', { method: 'POST', body: JSON.stringify({ job_description: jd }) });
+    document.getElementById('ai-jd-out').textContent = res.data.analysis;
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function runInterviewPrep() {
+  const role = document.getElementById('prep-role').value.trim();
+  const company = document.getElementById('prep-company').value.trim();
+  if (!role) return showToast('Enter a role', 'error');
+  try {
+    const res = await apiFetch('/api/ai/interview-prep', { method: 'POST', body: JSON.stringify({ role, company }) });
+    document.getElementById('ai-prep-out').textContent = res.data.prep;
+  } catch (err) { showToast(err.message, 'error'); }
+}
+</script>
+{% endblock %}

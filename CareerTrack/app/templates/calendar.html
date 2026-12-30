@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Calendar</h1>
+    <p class="page-subtitle">Upcoming interviews, assessments, application deadlines, and follow-up reminders</p>
+  </div>
+</div>
+<div class="card" id="calendar-events">
+  <div class="empty-state">Loading schedule...</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadEvents() {
+  try {
+    const res = await apiFetch('/api/calendar/events');
+    const events = res.data;
+    const el = document.getElementById('calendar-events');
+    if (!events.length) {
+      el.innerHTML = '<div class="empty-state">No upcoming events on your calendar.</div>';
+      return;
+    }
+    el.innerHTML = `<table><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Event</th></tr></thead><tbody>
+      ${events.map(e => `<tr><td>${e.date}</td><td>${e.time || 'All day'}</td><td><span class="badge badge-primary">${e.type}</span></td><td>${e.application_id ? `<a href="/applications/${e.application_id}">${e.title}</a>` : e.title}</td></tr>`).join('')}
+    </tbody></table>`;
+  } catch (err) { showToast(err.message, 'error'); }
+}
+document.addEventListener('DOMContentLoaded', loadEvents);
+</script>
+{% endblock %}

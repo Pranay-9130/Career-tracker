@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Settings</h1>
+    <p class="page-subtitle">Personal preferences, application targets, security, and data backups</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Application Goals</div>
+    <form onsubmit="saveGoals(event)">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Daily Target</label><input class="form-control" type="number" id="g-daily" min="1" required /></div>
+        <div class="form-group"><label class="form-label">Weekly Target</label><input class="form-control" type="number" id="g-weekly" min="1" required /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Monthly Target</label><input class="form-control" type="number" id="g-monthly" min="1" required /></div>
+      <button class="btn btn-primary" type="submit">Save Goals</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Change Password</div>
+    <form onsubmit="changePassword(event)">
+      <div class="form-group"><label class="form-label">Current Password</label><input class="form-control" type="password" name="current_password" required /></div>
+      <div class="form-group"><label class="form-label">New Password (min 8 chars)</label><input class="form-control" type="password" name="new_password" minlength="8" required /></div>
+      <button class="btn btn-primary" type="submit">Update Password</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Export & Backup</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="/api/export/applications.xlsx" class="btn btn-outline">Export Applications (Excel)</a>
+    <a href="/api/export/data.json" class="btn btn-outline">Export Personal Data (JSON)</a>
+    <a href="/api/export/backup.zip" class="btn btn-primary">Download Full Backup (ZIP)</a>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  const res = await apiFetch('/api/settings');
+  const g = res.data.goals;
+  document.getElementById('g-daily').value = g.daily_target;
+  document.getElementById('g-weekly').value = g.weekly_target;
+  document.getElementById('g-monthly').value = g.monthly_target;
+});
+
+async function saveGoals(e) {
+  e.preventDefault();
+  await apiFetch('/api/settings/goals', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      daily_target: +document.getElementById('g-daily').value,
+      weekly_target: +document.getElementById('g-weekly').value,
+      monthly_target: +document.getElementById('g-monthly').value,
+    }),
+  });
+  showToast('Goals updated', 'success');
+}
+
+async function changePassword(e) {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await apiFetch('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password: f.current_password.value, new_password: f.new_password.value }),
+    });
+    f.reset();
+    showToast('Password updated', 'success');
+  } catch (err) { showToast(err.message, 'error'); }
+}
+</script>
+{% endblock %}

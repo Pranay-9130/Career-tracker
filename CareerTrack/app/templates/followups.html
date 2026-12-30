@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Follow-ups & Reminders</h1>
+    <p class="page-subtitle">Stay on top of pending applications and scheduled reminders</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Your Reminders</div>
+    <div id="reminders-list"><div class="empty-state">Loading...</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Suggested Follow-ups (7+ days without response)</div>
+    <div id="suggestions-list"><div class="empty-state">Loading...</div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadFollowups() {
+  try {
+    const res = await apiFetch('/api/calendar/reminders');
+    const { reminders, suggestions } = res.data;
+    document.getElementById('reminders-list').innerHTML = reminders.length
+      ? `<table><tbody>${reminders.map(r => `<tr><td><input type="checkbox" ${r.is_completed ? 'checked' : ''} onchange="toggleRem(${r.id})" /></td><td><span style="${r.is_completed ? 'text-decoration:line-through;color:var(--text-muted)' : ''}">${r.title}</span></td><td>${r.due_at.slice(0,10)}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty-state">No reminders yet.</div>';
+    document.getElementById('suggestions-list').innerHTML = suggestions.length
+      ? `<table><tbody>${suggestions.map(s => `<tr><td><a href="/applications/${s.application_id}"><strong>${s.company_name}</strong></a> — ${s.job_title}<br><span style="font-size:12px;color:var(--text-muted)">${s.reason}</span></td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty-state">All applications are up to date!</div>';
+  } catch (err) { showToast(err.message, 'error'); }
+}
+async function toggleRem(id) {
+  await apiFetch(`/api/calendar/reminders/${id}/toggle`, { method: 'POST' });
+  loadFollowups();
+}
+document.addEventListener('DOMContentLoaded', loadFollowups);
+</script>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Application Pipeline</h1>
+    <p class="page-subtitle">Drag and drop cards between stages to update status in MySQL</p>
+  </div>
+  <button class="btn btn-primary" onclick="openModal('quick-add-modal')"><i data-lucide="plus" style="width:15px;height:15px"></i> Add Application</button>
+</div>
+
+<div class="kanban-board" id="kanban-board">
+  <div class="empty-state">Loading pipeline...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let draggedCard = null;
+let originCol = null;
+
+async function loadKanban() {
+  try {
+    const res = await apiFetch('/api/applications/kanban');
+    const cols = res.data;
+    const board = document.getElementById('kanban-board');
+    board.innerHTML = cols.map(col => `
+      <div class="kanban-col" data-status="${col.default_status}" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event, '${col.default_status}')">
+        <div class="kanban-col-header">
+          <span>${col.title}</span>
+          <span class="badge">${col.cards.length}</span>
+        </div>
+        <div class="kanban-cards">
+          ${col.cards.map(c => `
+            <div class="kanban-card" draggable="true" data-id="${c.id}" ondragstart="onDragStart(event)">
+              <div style="display:flex;justify-content:space-between;align-items:start;gap:6px;">
+                <a href="/applications/${c.id}"><strong>${c.company_name}</strong></a>
+                <span class="badge">${c.priority}</span>
+              </div>
+              <div style="font-size:13px;margin:4px 0;">${c.job_title}</div>
+              <div style="font-size:11px;color:var(--text-muted);">Applied: ${c.applied_date}</div>
+              ${c.resume_label ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Resume: ${c.resume_label}</div>` : ''}
+            </div>`).join('')}
+        </div>
+      </div>`).join('');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function onDragStart(e) {
+  draggedCard = e.target.closest('.kanban-card');
+  originCol = draggedCard.closest('.kanban-cards');
+  draggedCard.classList.add('dragging');
+}
+
+function onDragOver(e) {
+  e.preventDefault();
+  e.currentTarget.classList.add('drag-over');
+}
+
+function onDragLeave(e) {
+  e.currentTarget.classList.remove('drag-over');
+}
+
+async function onDrop(e, newStatus) {
+  e.preventDefault();
+  const col = e.currentTarget;
+  col.classList.remove('drag-over');
+  if (!draggedCard) return;
+  draggedCard.classList.remove('dragging');
+
+  const targetList = col.querySelector('.kanban-cards');
+  const appId = draggedCard.dataset.id;
+  targetList.prepend(draggedCard);
+
+  try {
+    await apiFetch(`/api/applications/${appId}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status: newStatus, notes: 'Moved on Kanban board' }),
+    });
+    showToast(`Moved to ${newStatus}`, 'success');
+    loadKanban();
+  } catch (err) {
+    originCol.prepend(draggedCard);
+    showToast('Failed to update status: ' + err.message, 'error');
+  } finally {
+    draggedCard = null;
+    originCol = null;
+  }
+}
+
+window.onApplicationAdded = loadKanban;
+document.addEventListener('DOMContentLoaded', loadKanban);
+</script>
+{% endblock %}

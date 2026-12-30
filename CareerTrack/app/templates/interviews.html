@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Interviews & Assessments</h1>
+    <p class="page-subtitle">Track upcoming rounds, preparation notes, and past interview feedback</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Upcoming Rounds</div>
+    <div id="upcoming-list"><div class="empty-state">Loading...</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Completed / Past Rounds</div>
+    <div id="completed-list"><div class="empty-state">Loading...</div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadInterviews() {
+  try {
+    const res = await apiFetch('/api/interviews');
+    const { upcoming, completed } = res.data;
+    const render = (arr) => arr.length
+      ? `<table><tbody>${arr.map(i => `<tr><td><a href="/applications/${i.application_id}"><strong>${i.company_name}</strong></a> — ${i.round_name}<br><span style="font-size:12px;color:var(--text-muted)">${i.round_type} • ${i.mode}</span></td><td>${i.scheduled_date} ${i.scheduled_time || ''}</td><td><span class="badge">${i.result}</span></td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty-state">None recorded.</div>';
+    document.getElementById('upcoming-list').innerHTML = render(upcoming);
+    document.getElementById('completed-list').innerHTML = render(completed);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+document.addEventListener('DOMContentLoaded', loadInterviews);
+</script>
+{% endblock %}

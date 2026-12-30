@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="/applications" style="font-size:12px;color:var(--text-muted);">← Back to Applications</a>
+    <h1 class="page-title" id="det-title">Loading...</h1>
+    <p class="page-subtitle" id="det-subtitle"></p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <select id="det-status-select" class="form-control" style="width:auto;">
+      {% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" onclick="updateDetailStatus()">Update Status</button>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Application & Job Details</div>
+    <div id="det-info"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Recruitment Timeline</div>
+    <div id="det-timeline"></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Interview Rounds</div>
+    <div id="det-interviews"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Personal Notes</div>
+    <form onsubmit="addNote(event)" style="margin-bottom:12px;">
+      <div style="display:flex;gap:8px;">
+        <input class="form-control" name="content" placeholder="Add a note..." required />
+        <button class="btn btn-primary btn-sm" type="submit">Add</button>
+      </div>
+    </form>
+    <div id="det-notes"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const APP_ID = {{ application_id }};
+
+async function loadDetail() {
+  try {
+    const res = await apiFetch(`/api/applications/${APP_ID}`);
+    const a = res.data;
+    document.getElementById('det-title').textContent = `${a.company_name} — ${a.job_title}`;
+    document.getElementById('det-subtitle').textContent = `Applied on ${a.applied_date} via ${a.application_source} • Priority: ${a.priority}`;
+    document.getElementById('det-status-select').value = a.status;
+
+    document.getElementById('det-info').innerHTML = `
+      <div style="display:grid;gap:8px;font-size:13px;">
+        <div><strong>Status:</strong> <span class="${statusBadgeClass(a.status)}">${a.status}</span></div>
+        <div><strong>Job Type / Mode:</strong> ${a.job_type} • ${a.work_mode}</div>
+        <div><strong>Location:</strong> ${a.job_location || '—'}</div>
+        <div><strong>Resume Submitted:</strong> ${a.resume_label || 'Not linked'}</div>
+        <div><strong>Recruiter:</strong> ${a.recruiter_name || '—'} ${a.recruiter_email ? `(${a.recruiter_email})` : ''}</div>
+        <div><strong>Application URL:</strong> ${a.application_url ? `<a href="${a.application_url}" target="_blank">Open Link</a>` : '—'}</div>
+        <div><strong>Job Description:</strong><p style="margin-top:4px;color:var(--text-muted);white-space:pre-wrap;">${a.job_description || 'No description saved.'}</p></div>
+      </div>`;
+
+    document.getElementById('det-timeline').innerHTML = a.status_history.length
+      ? `<ul style="list-style:none;display:flex;flex-direction:column;gap:10px;">${a.status_history.map(h => `
+          <li style="border-left:3px solid var(--primary);padding-left:10px;">
+            <strong>${h.to_status}</strong>
+            <div style="font-size:11px;color:var(--text-muted);">${h.changed_at.replace('T', ' ').slice(0, 16)}</div>
+            ${h.notes ? `<div style="font-size:12px;">${h.notes}</div>` : ''}
+          </li>`).join('')}</ul>`
+      : '<div class="empty-state">No status history.</div>';
+
+    document.getElementById('det-interviews').innerHTML = a.interviews.length
+      ? `<table><tbody>${a.interviews.map(i => `<tr><td><strong>${i.round_name}</strong> (${i.round_type})</td><td>${i.scheduled_date} ${i.scheduled_time || ''}</td><td><span class="badge">${i.result}</span></td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty-state">No interviews recorded yet.</div>';
+
+    document.getElementById('det-notes').innerHTML = a.notes_list.length
+      ? a.notes_list.map(n => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;">${n.content}<div style="font-size:11px;color:var(--text-muted);">${n.created_at.slice(0,10)}</div></div>`).join('')
+      : '<div class="empty-state">No notes yet.</div>';
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function updateDetailStatus() {
+  const status = document.getElementById('det-status-select').value;
+  try {
+    await apiFetch(`/api/applications/${APP_ID}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    });
+    showToast('Status updated', 'success');
+    loadDetail();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function addNote(e) {
+  e.preventDefault();
+  const content = e.target.content.value.trim();
+  if (!content) return;
+  await apiFetch(`/api/applications/${APP_ID}/notes`, {
+    method: 'POST',
+    body: JSON.stringify({ content }),
+  });
+  e.target.reset();
+  showToast('Note added', 'success');
+  loadDetail();
+}
+
+document.addEventListener('DOMContentLoaded', loadDetail);
+</script>
+{% endblock %}

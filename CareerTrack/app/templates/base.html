@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page_title }} — CareerTrack</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/app.css?v=2" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <a href="/" class="brand">
+          <span class="brand-icon"><i data-lucide="briefcase"></i></span>
+          <span class="brand-text">CareerTrack</span>
+        </a>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="/" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}">
+          <i data-lucide="layout-dashboard"></i><span class="nav-label">Dashboard</span>
+        </a>
+        <a href="/applications" class="nav-item {% if active_page == 'applications' %}active{% endif %}">
+          <i data-lucide="list-checks"></i><span class="nav-label">My Applications</span>
+        </a>
+        <a href="/pipeline" class="nav-item {% if active_page == 'pipeline' %}active{% endif %}">
+          <i data-lucide="kanban"></i><span class="nav-label">Application Pipeline</span>
+        </a>
+        <a href="/resumes" class="nav-item {% if active_page == 'resumes' %}active{% endif %}">
+          <i data-lucide="file-text"></i><span class="nav-label">Resume Vault</span>
+        </a>
+        <a href="/interviews" class="nav-item {% if active_page == 'interviews' %}active{% endif %}">
+          <i data-lucide="video"></i><span class="nav-label">Interviews & Assessments</span>
+        </a>
+        <a href="/calendar" class="nav-item {% if active_page == 'calendar' %}active{% endif %}">
+          <i data-lucide="calendar"></i><span class="nav-label">Calendar</span>
+        </a>
+        <a href="/gmail-sync" class="nav-item {% if active_page == 'gmail' %}active{% endif %}">
+          <i data-lucide="mail"></i><span class="nav-label">Gmail Sync</span>
+        </a>
+        <a href="/follow-ups" class="nav-item {% if active_page == 'followups' %}active{% endif %}">
+          <i data-lucide="bell-ring"></i><span class="nav-label">Follow-ups</span>
+        </a>
+        <a href="/ai-assistant" class="nav-item {% if active_page == 'ai' %}active{% endif %}">
+          <i data-lucide="sparkles"></i><span class="nav-label">AI Career Assistant</span>
+        </a>
+        <a href="/analytics" class="nav-item {% if active_page == 'analytics' %}active{% endif %}">
+          <i data-lucide="bar-chart-3"></i><span class="nav-label">Analytics</span>
+        </a>
+        <a href="/settings" class="nav-item {% if active_page == 'settings' %}active{% endif %}">
+          <i data-lucide="settings"></i><span class="nav-label">Settings</span>
+        </a>
+      </nav>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="sidebar-toggle" title="Toggle sidebar" aria-label="Toggle sidebar">
+            <i data-lucide="panel-left"></i>
+          </button>
+          <div class="search-box">
+            <i data-lucide="search" style="width:16px;height:16px;color:var(--text-muted)"></i>
+            <input type="text" id="global-search" placeholder="Search company, role, or job ID..." />
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-primary" onclick="openModal('quick-add-modal')">
+            <i data-lucide="plus" style="width:16px;height:16px"></i> Add Application
+          </button>
+          <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme" aria-label="Toggle theme">
+            <i data-lucide="sun-moon"></i>
+          </button>
+          <a href="/follow-ups" class="icon-btn" title="Notifications" style="position:relative">
+            <i data-lucide="bell"></i>
+            <span id="notif-badge" class="badge badge-danger" style="position:absolute;top:-4px;right:-4px;display:none;padding:1px 5px;font-size:10px">0</span>
+          </a>
+          <button class="btn btn-outline btn-sm" onclick="logoutUser()" title="Sign out">
+            <i data-lucide="log-out" style="width:14px;height:14px"></i> Logout
+          </button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Global Quick Add Application Modal -->
+  <div class="modal-backdrop" id="quick-add-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>Add Job Application</span>
+        <button class="icon-btn" onclick="closeModal('quick-add-modal')"><i data-lucide="x"></i></button>
+      </div>
+      <form onsubmit="submitQuickAddApp(event)">
+        <div class="modal-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Company Name *</label>
+              <input class="form-control" name="company_name" required placeholder="e.g. Google" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Job Role / Title *</label>
+              <input class="form-control" name="job_title" required placeholder="e.g. Software Engineer" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Applied Date *</label>
+              <input class="form-control" type="date" name="applied_date" required value="{{ '' }}" id="quick-applied-date" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Status *</label>
+              <select class="form-control" name="status">
+                {% for s in statuses %}
+                <option value="{{ s }}" {% if s == 'Applied' %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Source</label>
+              <select class="form-control" name="application_source">
+                {% for src in sources %}
+                <option value="{{ src }}">{{ src }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Priority</label>
+              <select class="form-control" name="priority">
+                {% for p in priorities %}
+                <option value="{{ p }}" {% if p == 'Medium' %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Job Type</label>
+              <select class="form-control" name="job_type">
+                {% for jt in job_types %}
+                <option value="{{ jt }}">{{ jt }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Work Mode</label>
+              <select class="form-control" name="work_mode">
+                {% for wm in work_modes %}
+                <option value="{{ wm }}">{{ wm }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Application URL (optional)</label>
+            <input class="form-control" type="url" name="application_url" placeholder="https://..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('quick-add-modal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Application</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="/static/js/app.js?v=2"></script>
+  <script>
+    const qDate = document.getElementById('quick-applied-date');
+    if (qDate && !qDate.value) qDate.value = new Date().toISOString().split('T')[0];
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

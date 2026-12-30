@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% if needs_setup %}Initial Setup{% else %}Sign In{% endif %} — CareerTrack</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/app.css?v=2" />
+  <style>
+    .landing-wrap { min-height: 100vh; display: grid; grid-template-columns: 1.15fr 0.85fr; }
+    .landing-left {
+      background: linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #6366f1 100%);
+      color: #fff; padding: 48px 56px; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .landing-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25);
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; width: fit-content;
+    }
+    .landing-title { font-size: 38px; font-weight: 800; line-height: 1.15; margin: 20px 0 14px; letter-spacing: -0.02em; }
+    .landing-sub { font-size: 15px; opacity: 0.9; max-width: 500px; line-height: 1.6; }
+    .feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 32px; }
+    .feature-item {
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 12px; padding: 14px 16px;
+    }
+    .feature-item strong { display: block; font-size: 13px; margin-bottom: 4px; }
+    .feature-item span { font-size: 12px; opacity: 0.85; }
+    .landing-right { display: grid; place-items: center; padding: 32px; background: var(--bg); }
+    @media (max-width: 900px) {
+      .landing-wrap { grid-template-columns: 1fr; }
+      .landing-left { padding: 32px 24px; }
+      .feature-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="landing-wrap">
+    <div class="landing-left">
+      <div>
+        <div class="landing-badge">CareerTrack • Personal Career Workspace</div>
+        <h1 class="landing-title">Your entire job search, organized in one place.</h1>
+        <p class="landing-sub">
+          Track every company, role, resume version, interview round, and follow-up from a single private workspace powered by MySQL.
+        </p>
+        <div class="feature-grid">
+          <div class="feature-item"><strong>Application Pipeline</strong><span>Drag-and-drop Kanban board & duplicate detection</span></div>
+          <div class="feature-item"><strong>Resume Vault</strong><span>Versioned PDF/DOCX tracking & shortlist rates</span></div>
+          <div class="feature-item"><strong>Interviews & Calendar</strong><span>Round-by-round prep, feedback & reminders</span></div>
+          <div class="feature-item"><strong>Gmail Sync & AI</strong><span>Optional recruitment email & Gemini assistance</span></div>
+        </div>
+      </div>
+      <div style="font-size:12px;opacity:0.75;">Private single-user workspace • Local MySQL storage</div>
+    </div>
+
+    <div class="landing-right">
+      <div class="card" style="max-width:400px;width:100%;padding:28px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+          <div class="brand-icon" style="width:36px;height:36px;font-weight:700;">CT</div>
+          <div>
+            <h2 style="font-size:18px;font-weight:700;">{% if needs_setup %}Initial Setup{% else %}Welcome Back{% endif %}</h2>
+            <p style="font-size:12px;color:var(--text-muted);">
+              {% if needs_setup %}Create your personal account{% else %}Sign in to your CareerTrack workspace{% endif %}
+            </p>
+          </div>
+        </div>
+
+        {% if needs_setup %}
+        <form id="setup-form">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input class="form-control" type="text" name="full_name" required autofocus placeholder="Pranay" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input class="form-control" type="email" name="email" required placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password (min 8 chars)</label>
+            <input class="form-control" type="password" name="password" minlength="8" required placeholder="••••••••" />
+          </div>
+          <div id="auth-error" style="color:var(--danger);font-size:12px;margin-bottom:12px;display:none;"></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Create Account & Sign In</button>
+        </form>
+        <script>
+          document.getElementById('setup-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById('auth-error');
+            errEl.style.display = 'none';
+            const f = e.target;
+            try {
+              const res = await fetch('/api/auth/setup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ full_name: f.full_name.value, email: f.email.value, password: f.password.value }),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.detail || 'Setup failed');
+              window.location.href = '/';
+            } catch (err) {
+              errEl.textContent = err.message;
+              errEl.style.display = 'block';
+            }
+          });
+        </script>
+        {% else %}
+        <div style="display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid var(--border);padding-bottom:10px;">
+          <button type="button" id="tab-signin" class="btn btn-primary btn-sm" style="flex:1;" onclick="switchAuthTab('signin')">Sign In</button>
+          <button type="button" id="tab-register" class="btn btn-outline btn-sm" style="flex:1;" onclick="switchAuthTab('register')">Create Account</button>
+        </div>
+
+        <form id="login-form">
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input class="form-control" type="email" name="email" required autofocus placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input class="form-control" type="password" name="password" required placeholder="••••••••" />
+          </div>
+          <div id="auth-error" style="color:var(--danger);font-size:12px;margin-bottom:12px;display:none;"></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+        </form>
+
+        <form id="register-form" style="display:none;">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input class="form-control" type="text" name="full_name" required placeholder="Your Name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input class="form-control" type="email" name="email" required placeholder="you@example.com" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password (min 8 chars)</label>
+            <input class="form-control" type="password" name="password" minlength="8" required placeholder="••••••••" />
+          </div>
+          <div id="reg-error" style="color:var(--danger);font-size:12px;margin-bottom:12px;display:none;"></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Create Account</button>
+        </form>
+
+        <script>
+          function switchAuthTab(tab) {
+            const loginForm = document.getElementById('login-form');
+            const regForm = document.getElementById('register-form');
+            const tabSignIn = document.getElementById('tab-signin');
+            const tabReg = document.getElementById('tab-register');
+            if (tab === 'register') {
+              loginForm.style.display = 'none';
+              regForm.style.display = 'block';
+              tabReg.className = 'btn btn-primary btn-sm';
+              tabSignIn.className = 'btn btn-outline btn-sm';
+            } else {
+              loginForm.style.display = 'block';
+              regForm.style.display = 'none';
+              tabSignIn.className = 'btn btn-primary btn-sm';
+              tabReg.className = 'btn btn-outline btn-sm';
+            }
+          }
+
+          document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById('auth-error');
+            errEl.style.display = 'none';
+            const form = e.target;
+            try {
+              const res = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ email: form.email.value, password: form.password.value }),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.detail || 'Login failed');
+              window.location.href = '/';
+            } catch (err) {
+              errEl.textContent = err.message;
+              errEl.style.display = 'block';
+            }
+          });
+
+          document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById('reg-error');
+            errEl.style.display = 'none';
+            const f = e.target;
+            try {
+              const res = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify({ full_name: f.full_name.value, email: f.email.value, password: f.password.value }),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.detail || 'Registration failed');
+              window.location.href = '/';
+            } catch (err) {
+              errEl.textContent = err.message;
+              errEl.style.display = 'block';
+            }
+          });
+        </script>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

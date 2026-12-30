@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Gmail Sync</h1>
+    <p class="page-subtitle">Read-only recruitment email detection with manual review and approval</p>
+  </div>
+  <div id="gmail-actions"></div>
+</div>
+
+<div class="card" style="margin-bottom:16px;" id="gmail-status-card">Loading Gmail status...</div>
+
+<div class="card">
+  <div class="card-title">Review Queue</div>
+  <div id="gmail-queue"><div class="empty-state">No pending email suggestions.</div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadGmail() {
+  try {
+    const res = await apiFetch('/api/gmail/status');
+    const d = res.data;
+    const actions = document.getElementById('gmail-actions');
+    const statusCard = document.getElementById('gmail-status-card');
+
+    if (!d.oauth_configured) {
+      statusCard.innerHTML = `<strong>Google OAuth not configured.</strong> Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in <code>.env</code> and configure your Google Cloud Console redirect URI to <code>/api/gmail/callback</code>.`;
+      actions.innerHTML = '';
+    } else if (!d.is_connected) {
+      statusCard.innerHTML = `Gmail is not connected. Connect your account with read-only permissions to detect recruitment updates.`;
+      actions.innerHTML = `<button class="btn btn-primary" onclick="connectGmail()">Connect Gmail</button>`;
+    } else {
+      statusCard.innerHTML = `Connected as <strong>${d.google_email}</strong> • Last synced: ${d.last_synced_at ? d.last_synced_at.replace('T',' ').slice(0,16) : 'Never'}`;
+      actions.innerHTML = `
+        <button class="btn btn-primary" onclick="syncGmail()">Sync Now</button>
+        <button class="btn btn-outline" onclick="disconnectGmail()">Disconnect</button>`;
+    }
+
+    const q = document.getElementById('gmail-queue');
+    q.innerHTML = d.pending_suggestions.length
+      ? `<table><thead><tr><th>Email</th><th>Suggested Action</th><th>Confidence</th><th>Actions</th></tr></thead><tbody>
+          ${d.pending_suggestions.map(s => `
+            <tr>
+              <td><strong>${s.email ? s.email.subject : ''}</strong><br><span style="font-size:12px;color:var(--text-muted)">${s.email ? s.email.sender : ''}</span></td>
+              <td>${s.suggestion_type}: <strong>${s.suggested_status || ''}</strong></td>
+              <td>${Math.round(s.confidence_score * 100)}%</td>
+              <td style="display:flex;gap:6px;">
+                <button class="btn btn-primary btn-sm" onclick="approveSug(${s.id})">Approve</button>
+                <button class="btn btn-outline btn-sm" onclick="ignoreSug(${s.id})">Ignore</button>
+              </td>
+            </tr>`).join('')}
+        </tbody></table>`
+      : '<div class="empty-state">No pending email suggestions.</div>';
+  } catch (err) { showToast(err.message, 'error'); }
+}
+
+async function connectGmail() {
+  const res = await apiFetch('/api/gmail/connect');
+  window.location.href = res.data.auth_url;
+}
+async function syncGmail() {
+  const res = await apiFetch('/api/gmail/sync', { method: 'POST' });
+  showToast(res.message, 'success');
+  loadGmail();
+}
+async function disconnectGmail() {
+  await apiFetch('/api/gmail/disconnect', { method: 'POST' });
+  showToast('Gmail disconnected', 'info');
+  loadGmail();
+}
+async function approveSug(id) {
+  await apiFetch(`/api/gmail/suggestions/${id}/approve`, { method: 'POST' });
+  showToast('Suggestion approved', 'success');
+  loadGmail();
+}
+async function ignoreSug(id) {
+  await apiFetch(`/api/gmail/suggestions/${id}/ignore`, { method: 'POST' });
+  showToast('Suggestion ignored', 'info');
+  loadGmail();
+}
+document.addEventListener('DOMContentLoaded', loadGmail);
+</script>
+{% endblock %}

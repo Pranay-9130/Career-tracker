@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Resume Vault</h1>
+    <p class="page-subtitle">Manage versioned PDF/DOCX resumes and track shortlisting performance</p>
+  </div>
+  <button class="btn btn-primary" onclick="openModal('upload-resume-modal')"><i data-lucide="upload" style="width:15px;height:15px"></i> Upload Resume</button>
+</div>
+
+<div class="card" id="resumes-list">
+  <div class="empty-state">Loading resumes...</div>
+</div>
+
+<div class="modal-backdrop" id="upload-resume-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Upload Resume</span>
+      <button class="icon-btn" onclick="closeModal('upload-resume-modal')"><i data-lucide="x"></i></button>
+    </div>
+    <form onsubmit="uploadResume(event)">
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Resume Name *</label>
+            <input class="form-control" name="name" required placeholder="e.g. AI/ML Engineer Resume" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Version *</label>
+            <input class="form-control" name="version" required placeholder="e.g. v2.1" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Target Role</label>
+            <input class="form-control" name="target_role" placeholder="e.g. Backend Engineer" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select class="form-control" name="category">
+              {% for cat in resume_categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Skills / Tags</label>
+          <input class="form-control" name="skills_tags" placeholder="Python, FastAPI, MySQL, Docker" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Resume File (PDF or DOCX, max 10MB) *</label>
+          <input class="form-control" type="file" name="file" accept=".pdf,.docx" required />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('upload-resume-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadResumes() {
+  try {
+    const res = await apiFetch('/api/resumes');
+    const items = res.data;
+    const el = document.getElementById('resumes-list');
+    if (!items.length) {
+      el.innerHTML = '<div class="empty-state">No resumes uploaded yet. Upload your first resume!</div>';
+      return;
+    }
+    el.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name & Version</th><th>Target Role</th><th>Applications</th><th>Shortlisted</th><th>Shortlist Rate</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${items.map(r => `
+              <tr>
+                <td><strong>${r.name}</strong> <span class="badge badge-primary">${r.version}</span><br><span style="font-size:11px;color:var(--text-muted)">${r.original_filename} • ${(r.file_size_bytes/1024).toFixed(1)} KB</span></td>
+                <td>${r.target_role || '—'}</td>
+                <td>${r.stats.applications}</td>
+                <td>${r.stats.shortlisted}</td>
+                <td>${r.stats.shortlist_rate}%</td>
+                <td style="display:flex;gap:6px;">
+                  <a href="/api/resumes/${r.id}/download?inline=true" target="_blank" class="btn btn-outline btn-sm">Preview</a>
+                  <a href="/api/resumes/${r.id}/download" class="btn btn-outline btn-sm">Download</a>
+                </td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>`;
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function uploadResume(e) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await apiFetch('/api/resumes', { method: 'POST', body: fd });
+    e.target.reset();
+    closeModal('upload-resume-modal');
+    showToast('Resume uploaded', 'success');
+    loadResumes();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadResumes);
+</script>
+{% endblock %}

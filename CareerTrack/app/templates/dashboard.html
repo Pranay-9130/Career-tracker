@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero-banner">
+  <div>
+    <h2>Welcome back, {{ user.full_name if user else 'Student' }}</h2>
+    <p>Track applications, interviews, resumes, and offers from one workspace.</p>
+  </div>
+  <div class="hero-actions">
+    <button class="hero-btn" onclick="openModal('quick-add-modal')"><i data-lucide="plus" style="width:15px;height:15px"></i> Add Application</button>
+    <a href="/pipeline" class="hero-btn"><i data-lucide="kanban" style="width:15px;height:15px"></i> Pipeline</a>
+    <a href="/resumes" class="hero-btn"><i data-lucide="file-text" style="width:15px;height:15px"></i> Resumes</a>
+    <a href="/analytics" class="hero-btn"><i data-lucide="bar-chart-3" style="width:15px;height:15px"></i> Analytics</a>
+  </div>
+</div>
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-subtitle">Your personal recruitment overview from MySQL</p>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <select id="dash-range" class="form-control" style="width:auto;" onchange="loadDashboard()">
+      <option value="all">All Time</option>
+      <option value="today">Today</option>
+      <option value="7d">Last 7 Days</option>
+      <option value="30d">Last 30 Days</option>
+      <option value="month">Current Month</option>
+    </select>
+    <a href="/api/export/applications.xlsx" class="btn btn-outline"><i data-lucide="download" style="width:15px;height:15px"></i> Export Excel</a>
+  </div>
+</div>
+
+<div class="grid-kpi" id="kpi-grid">
+  <div class="kpi-card"><div class="kpi-label">Total Applications</div><div class="kpi-value" id="kpi-total">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">Submitted Today</div><div class="kpi-value" id="kpi-today">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">This Week</div><div class="kpi-value" id="kpi-week">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">Awaiting Response</div><div class="kpi-value" id="kpi-awaiting">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">Shortlisted</div><div class="kpi-value" id="kpi-shortlisted">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">Upcoming Assessments</div><div class="kpi-value" id="kpi-assessments">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">Upcoming Interviews</div><div class="kpi-value" id="kpi-interviews">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">Rejected</div><div class="kpi-value" id="kpi-rejected">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">Selected</div><div class="kpi-value" id="kpi-selected">-</div></div>
+  <div class="kpi-card"><div class="kpi-label">Offers Received</div><div class="kpi-value" id="kpi-offers">-</div></div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Status Distribution</div>
+    <canvas id="chart-status" height="220"></canvas>
+  </div>
+  <div class="card">
+    <div class="card-title">Weekly Application Activity</div>
+    <canvas id="chart-weekly" height="220"></canvas>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Recruitment Conversion Funnel</div>
+    <canvas id="chart-funnel" height="200"></canvas>
+  </div>
+  <div class="card">
+    <div class="card-title">Application Source Distribution</div>
+    <canvas id="chart-source" height="200"></canvas>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Recent Applications <a href="/applications" class="btn btn-outline btn-sm">View All</a></div>
+    <div id="recent-apps-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Upcoming Interviews & Assessments <a href="/interviews" class="btn btn-outline btn-sm">Manage</a></div>
+    <div id="upcoming-interviews-list"></div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Application Goals & Progress</div>
+    <div id="goals-box"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Recent Activity</div>
+    <div id="recent-activity-list"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let charts = {};
+function renderChart(id, type, labels, data, colors) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  charts[id] = new Chart(ctx, {
+    type,
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: colors || ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#64748b'],
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: type === 'doughnut', position: 'bottom' } },
+      scales: type === 'bar' || type === 'line' ? { y: { beginAtZero: true, ticks: { precision: 0 } } } : {}
+    }
+  });
+}
+
+async function loadDashboard() {
+  const range = document.getElementById('dash-range').value;
+  try {
+    const res = await apiFetch(`/api/dashboard/summary?date_range=${range}`);
+    const d = res.data;
+    const c = d.cards;
+    document.getElementById('kpi-total').textContent = c.total_applications;
+    document.getElementById('kpi-today').textContent = c.submitted_today;
+    document.getElementById('kpi-week').textContent = c.submitted_this_week;
+    document.getElementById('kpi-awaiting').textContent = c.awaiting_response;
+    document.getElementById('kpi-shortlisted').textContent = c.shortlisted;
+    document.getElementById('kpi-assessments').textContent = c.upcoming_assessments;
+    document.getElementById('kpi-interviews').textContent = c.upcoming_interviews;
+    document.getElementById('kpi-rejected').textContent = c.rejected;
+    document.getElementById('kpi-selected').textContent = c.selected;
+    document.getElementById('kpi-offers').textContent = c.offers_received;
+
+    renderChart('chart-status', 'doughnut', Object.keys(d.charts.status_distribution), Object.values(d.charts.status_distribution));
+    renderChart('chart-weekly', 'bar', Object.keys(d.charts.weekly_activity), Object.values(d.charts.weekly_activity), '#4f46e5');
+    renderChart('chart-funnel', 'bar', Object.keys(d.charts.funnel), Object.values(d.charts.funnel), ['#4f46e5', '#0ea5e9', '#8b5cf6', '#10b981']);
+    renderChart('chart-source', 'bar', Object.keys(d.charts.by_source), Object.values(d.charts.by_source), '#0ea5e9');
+
+    document.getElementById('recent-apps-list').innerHTML = d.recent_applications.length
+      ? `<table><tbody>${d.recent_applications.map(a => `<tr><td><a href="/applications/${a.id}"><strong>${a.company_name}</strong></a><br><span style="color:var(--text-muted);font-size:12px">${a.job_title}</span></td><td><span class="${statusBadgeClass(a.status)}">${a.status}</span></td><td style="text-align:right;color:var(--text-muted)">${a.applied_date}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty-state">No applications yet. Click "Add Application" to get started.</div>';
+
+    document.getElementById('upcoming-interviews-list').innerHTML = d.upcoming_interviews.length
+      ? `<table><tbody>${d.upcoming_interviews.map(i => `<tr><td><strong>${i.company_name}</strong> — ${i.round_name}<br><span style="color:var(--text-muted);font-size:12px">${i.round_type} • ${i.mode}</span></td><td style="text-align:right">${i.scheduled_date} ${i.scheduled_time || ''}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty-state">No upcoming interviews or assessments.</div>';
+
+    const g = d.goals;
+    const pct = (a, t) => Math.min(100, t > 0 ? Math.round((a / t) * 100) : 0);
+    document.getElementById('goals-box').innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>Daily</strong><span>${g.daily_actual} / ${g.daily_target}</span></div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct(g.daily_actual, g.daily_target)}%"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>Weekly</strong><span>${g.weekly_actual} / ${g.weekly_target}</span></div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct(g.weekly_actual, g.weekly_target)}%"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>Monthly</strong><span>${g.monthly_actual} / ${g.monthly_target}</span></div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct(g.monthly_actual, g.monthly_target)}%"></div></div>
+        </div>
+      </div>`;
+
+    document.getElementById('recent-activity-list').innerHTML = d.recent_activity.length
+      ? `<ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">${d.recent_activity.map(act => `<li style="font-size:13px;border-bottom:1px solid var(--border);padding-bottom:6px;">${act.summary} <span style="color:var(--text-muted);font-size:11px;float:right">${act.created_at.slice(0,10)}</span></li>`).join('')}</ul>`
+      : '<div class="empty-state">No recent activity.</div>';
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+window.onApplicationAdded = loadDashboard;
+document.addEventListener('DOMContentLoaded', loadDashboard);
+</script>
+{% endblock %}

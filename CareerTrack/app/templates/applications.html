@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">My Applications</h1>
+    <p class="page-subtitle">Search, filter, bulk-update, and export your job applications</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="btn btn-outline" onclick="toggleViewMode()"><i data-lucide="layout-grid" style="width:15px;height:15px"></i> Toggle Card/Table</button>
+    <a href="/api/export/applications.xlsx" class="btn btn-outline"><i data-lucide="download" style="width:15px;height:15px"></i> Export Excel</a>
+    <button class="btn btn-primary" onclick="openModal('quick-add-modal')"><i data-lucide="plus" style="width:15px;height:15px"></i> Add Application</button>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <input class="form-control" id="f-q" placeholder="Search company, role, job ID..." style="max-width:240px;" oninput="loadApps(1)" />
+    <select class="form-control" id="f-status" style="max-width:190px;" onchange="loadApps(1)">
+      <option value="">All Statuses</option>
+      {% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+    </select>
+    <select class="form-control" id="f-source" style="max-width:170px;" onchange="loadApps(1)">
+      <option value="">All Sources</option>
+      {% for src in sources %}<option value="{{ src }}">{{ src }}</option>{% endfor %}
+    </select>
+    <select class="form-control" id="f-priority" style="max-width:140px;" onchange="loadApps(1)">
+      <option value="">All Priorities</option>
+      {% for p in priorities %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
+    </select>
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;">
+      <input type="checkbox" id="f-archived" onchange="loadApps(1)" /> Show Archived
+    </label>
+  </div>
+</div>
+
+<div class="card" id="apps-container">
+  <div class="empty-state">Loading applications...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let viewMode = 'table';
+let currentPage = 1;
+
+function toggleViewMode() {
+  viewMode = viewMode === 'table' ? 'card' : 'table';
+  loadApps(currentPage);
+}
+
+async function loadApps(page = 1) {
+  currentPage = page;
+  const params = new URLSearchParams({ page, page_size: 20 });
+  const q = document.getElementById('f-q').value.trim();
+  const st = document.getElementById('f-status').value;
+  const src = document.getElementById('f-source').value;
+  const pri = document.getElementById('f-priority').value;
+  const arch = document.getElementById('f-archived').checked;
+  if (q) params.set('q', q);
+  if (st) params.set('status', st);
+  if (src) params.set('source', src);
+  if (pri) params.set('priority', pri);
+  if (arch) params.set('archived', 'true');
+
+  try {
+    const res = await apiFetch(`/api/applications?${params.toString()}`);
+    const { items, total, total_pages } = res.data;
+    const container = document.getElementById('apps-container');
+    if (!items.length) {
+      container.innerHTML = '<div class="empty-state">No matching applications found.</div>';
+      return;
+    }
+
+    if (viewMode === 'table') {
+      container.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Company</th><th>Role</th><th>Status</th><th>Applied</th><th>Source</th><th>Priority</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.map(a => `
+                <tr>
+                  <td><a href="/applications/${a.id}"><strong>${a.company_name}</strong></a></td>
+                  <td>${a.job_title}</td>
+                  <td><span class="${statusBadgeClass(a.status)}">${a.status}</span></td>
+                  <td>${a.applied_date}</td>
+                  <td>${a.application_source}</td>
+                  <td>${a.priority}</td>
+                  <td>
+                    <a href="/applications/${a.id}" class="btn btn-outline btn-sm">View</a>
+                    ${a.is_archived
+                      ? `<button class="btn btn-outline btn-sm" onclick="restoreApp(${a.id})">Restore</button>`
+                      : `<button class="btn btn-outline btn-sm" onclick="archiveApp(${a.id})">Archive</button>`}
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+          <span style="color:var(--text-muted);font-size:12px;">Total: ${total}</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-outline btn-sm" ${page <= 1 ? 'disabled' : ''} onclick="loadApps(${page - 1})">Prev</button>
+            <span style="padding:4px 8px;">Page ${page} of ${total_pages}</span>
+            <button class="btn btn-outline btn-sm" ${page >= total_pages ? 'disabled' : ''} onclick="loadApps(${page + 1})">Next</button>
+          </div>
+        </div>`;
+    } else {
+      container.innerHTML = `<div class="grid-3">${items.map(a => `
+        <div class="card" style="padding:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px;">
+            <a href="/applications/${a.id}"><strong>${a.company_name}</strong></a>
+            <span class="${statusBadgeClass(a.status)}">${a.status}</span>
+          </div>
+          <div style="font-size:14px;font-weight:500;margin-bottom:6px;">${a.job_title}</div>
+          <div style="font-size:12px;color:var(--text-muted);">Applied: ${a.applied_date} • ${a.application_source}</div>
+        </div>`).join('')}</div>`;
+    }
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function archiveApp(id) {
+  await apiFetch(`/api/applications/${id}/archive`, { method: 'POST' });
+  showToast('Application archived', 'success');
+  loadApps(currentPage);
+}
+
+async function restoreApp(id) {
+  await apiFetch(`/api/applications/${id}/restore`, { method: 'POST' });
+  showToast('Application restored', 'success');
+  loadApps(currentPage);
+}
+
+window.onApplicationAdded = () => loadApps(1);
+document.addEventListener('DOMContentLoaded', () => {
+  const urlQ = new URLSearchParams(window.location.search).get('q');
+  if (urlQ) document.getElementById('f-q').value = urlQ;
+  loadApps(1);
+});
+</script>
+{% endblock %}

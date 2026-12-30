@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Analytics & Reports</h1>
+    <p class="page-subtitle">Historical conversion rates with exact denominators</p>
+  </div>
+</div>
+
+<div class="grid-kpi" id="analytics-rates">
+  <div class="kpi-card"><div class="kpi-label">Shortlist Rate</div><div class="kpi-value" id="r-short">-</div><div class="kpi-label" id="r-short-den"></div></div>
+  <div class="kpi-card"><div class="kpi-label">Interview Rate</div><div class="kpi-value" id="r-int">-</div><div class="kpi-label" id="r-int-den"></div></div>
+  <div class="kpi-card"><div class="kpi-label">Offer Conversion</div><div class="kpi-value" id="r-offer">-</div><div class="kpi-label" id="r-offer-den"></div></div>
+  <div class="kpi-card"><div class="kpi-label">Interview Pass Rate</div><div class="kpi-value" id="r-pass">-</div><div class="kpi-label" id="r-pass-den"></div></div>
+  <div class="kpi-card"><div class="kpi-label">Avg Response Time</div><div class="kpi-value" id="r-resp">-</div><div class="kpi-label" id="r-resp-den"></div></div>
+</div>
+
+<div class="grid-2">
+  <div class="card"><div class="card-title">Monthly Application Trend</div><canvas id="an-monthly" height="220"></canvas></div>
+  <div class="card"><div class="card-title">Resume Performance (Shortlist %)</div><canvas id="an-resume" height="220"></canvas></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const res = await apiFetch('/api/analytics');
+    const r = res.data.rates;
+    document.getElementById('r-short').textContent = r.shortlist_rate + '%';
+    document.getElementById('r-short-den').textContent = `${r.shortlist_num} / ${r.shortlist_den} apps`;
+    document.getElementById('r-int').textContent = r.interview_rate + '%';
+    document.getElementById('r-int-den').textContent = `${r.interview_num} / ${r.interview_den} apps`;
+    document.getElementById('r-offer').textContent = r.offer_conversion_rate + '%';
+    document.getElementById('r-offer-den').textContent = `${r.offer_num} / ${r.offer_den} interviewed`;
+    document.getElementById('r-pass').textContent = r.interview_success_rate + '%';
+    document.getElementById('r-pass-den').textContent = `${r.interview_pass_num} / ${r.interview_pass_den} rounds`;
+    document.getElementById('r-resp').textContent = r.avg_response_days !== null ? r.avg_response_days + 'd' : '—';
+    document.getElementById('r-resp-den').textContent = `${r.response_sample_size} responses`;
+
+    new Chart(document.getElementById('an-monthly'), {
+      type: 'line',
+      data: { labels: Object.keys(res.data.charts.monthly_trend), datasets: [{ label: 'Applications', data: Object.values(res.data.charts.monthly_trend), borderColor: '#4f46e5', tension: 0.3 }] },
+      options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    const rp = res.data.charts.resume_performance;
+    new Chart(document.getElementById('an-resume'), {
+      type: 'bar',
+      data: { labels: rp.map(x => x.name), datasets: [{ label: 'Shortlist %', data: rp.map(x => x.rate), backgroundColor: '#10b981' }] },
+      options: { responsive: true, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+  } catch (err) { showToast(err.message, 'error'); }
+});
+</script>
+{% endblock %}
